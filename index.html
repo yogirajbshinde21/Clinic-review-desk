@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>1-Tap Review Desk</title>
+  <style>
+    :root {
+      --primary: #1b2a4a;
+      --accent: #2d6a6a;
+      --wa: #16a34a;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: flex-start;
+      min-height: 100vh; padding: 20px 14px;
+    }
+    .card {
+      width: 100%; max-width: 420px; background: var(--card);
+      border-radius: 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+    .header {
+      background: var(--primary); color: #fff; padding: 20px;
+    }
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+      background: rgba(255,255,255,0.15); padding: 4px 8px; border-radius: 6px;
+      text-transform: uppercase; margin-bottom: 8px;
+    }
+    .header h1 { margin: 0; font-size: 20px; line-height: 1.3; }
+    .header p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .body { padding: 20px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    input {
+      width: 100%; padding: 13px 14px; font-size: 16px;
+      border: 1.5px solid #cbd5e1; border-radius: 10px; margin-bottom: 14px;
+      outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--accent); }
+    .btn {
+      width: 100%; padding: 15px; font-size: 16px; font-weight: 700;
+      color: #fff; background: var(--wa); border: none; border-radius: 10px;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:active { transform: scale(0.99); }
+    .error { color: #dc2626; font-size: 13px; margin: -8px 0 12px; display: none; }
+    .stats {
+      margin-top: 18px; padding: 12px 14px; background: #e8f3ee;
+      border-radius: 10px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; color: var(--primary);
+    }
+    .stats strong { font-size: 16px; color: var(--accent); }
+    .preview {
+      margin-top: 16px; padding: 12px; background: #f8fafc;
+      border: 1px dashed #cbd5e1; border-radius: 10px; font-size: 12.5px;
+      color: var(--muted); line-height: 1.45; white-space: pre-wrap;
+    }
+    .footer-note {
+      margin-top: 14px; font-size: 11.5px; color: var(--muted); text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="badge">Reception Desk • 1-Tap Review</div>
+      <h1 id="clinicTitle">Demo Dental Clinic</h1>
+      <p>Sends direct Google feedback link via your existing WhatsApp</p>
+    </div>
+
+    <div class="body">
+      <label for="phone">Patient Mobile Number (10 digits) *</label>
+      <input id="phone" type="tel" inputmode="numeric" placeholder="e.g. 98201 23456" autocomplete="off" />
+      <div id="errMsg" class="error">Enter a valid 10-digit Indian mobile number.</div>
+
+      <label for="pname">Patient First Name (Optional)</label>
+      <input id="pname" type="text" placeholder="e.g. Priya" autocomplete="off" />
+
+      <button class="btn" id="sendBtn" onclick="sendReview()">
+        Send Google Review Link on WhatsApp
+      </button>
+
+      <div class="stats">
+        <span>This Month's Logged Taps</span>
+        <strong id="tapCount">0 / 40</strong>
+      </div>
+
+      <div class="preview" id="msgPreview"></div>
+      <div class="footer-note">100% Google-compliant • Zero third-party API fees</div>
+    </div>
+  </div>
+
+  <script>
+    // 1. PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxKX59M03z7EjUI_snyiu58d6h5Luou8ZvqRBxFD-zG9ypG2UxuVx0-4-4gvWOBzusD/exec";
+
+    // 2. READ CLINIC CONFIG FROM URL PARAMS (makes reskinning for demos instant)
+    const params = new URLSearchParams(window.location.search);
+    const CLINIC_NAME = params.get("clinic") || "Manav Dental Clinic";
+    const REVIEW_LINK = params.get("review") || "https://g.page/r/YOUR-DEMO-REVIEW-LINK/review";
+
+    document.getElementById("clinicTitle").textContent = CLINIC_NAME;
+
+    // Monthly tap counter key (resets automatically each month)
+    const monthKey = "taps_" + CLINIC_NAME.replace(/\s+/g, "_") + "_" + new Date().toISOString().slice(0, 7);
+    let currentTaps = parseInt(localStorage.getItem(monthKey) || "0", 10);
+    document.getElementById("tapCount").textContent = currentTaps + " / 40";
+
+    function buildMessage(name) {
+      const greeting = name ? `Hello ${name},` : "Hello,";
+      return `${greeting} thank you for visiting ${CLINIC_NAME} today! If you have 10 seconds, we would really appreciate your honest feedback on Google:\n${REVIEW_LINK}\n\nWarm regards,\nTeam ${CLINIC_NAME}`;
+    }
+
+    function updatePreview() {
+      const name = document.getElementById("pname").value.trim();
+      document.getElementById("msgPreview").textContent = "Message preview:\n" + buildMessage(name);
+    }
+
+    document.getElementById("pname").addEventListener("input", updatePreview);
+    updatePreview();
+
+    function cleanIndianPhone(raw) {
+      let digits = raw.replace(/\D/g, "");
+      if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+      if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+      return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+    }
+
+    function sendReview() {
+      const rawPhone = document.getElementById("phone").value;
+      const phone = cleanIndianPhone(rawPhone);
+      const errEl = document.getElementById("errMsg");
+
+      if (!phone) {
+        errEl.style.display = "block";
+        return;
+      }
+      errEl.style.display = "none";
+
+      const name = document.getElementById("pname").value.trim();
+      const message = buildMessage(name);
+      const maskedPhone = "XXXXXX" + phone.slice(-4);
+
+      // Update local monthly counter
+      currentTaps += 1;
+      localStorage.setItem(monthKey, String(currentTaps));
+      document.getElementById("tapCount").textContent = currentTaps + " / 40";
+
+      // Log tap silently to Google Sheet (no CORS preflight, survives page redirect)
+      if (WEBHOOK_URL && WEBHOOK_URL.startsWith("https://script.google.com/")) {
+        fetch(WEBHOOK_URL, {
+          method: "POST",
+          mode: "no-cors",
+          keepalive: true,
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({
+            clinic: CLINIC_NAME,
+            patientName: name || "Walk-in Patient",
+            maskedPhone: maskedPhone
+          })
+        }).catch(() => {});
+      }
+
+      // Clear inputs for next patient and open WhatsApp
+      document.getElementById("phone").value = "";
+      document.getElementById("pname").value = "";
+      updatePreview();
+
+      const waUrl = `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+      window.location.href = waUrl;
+    }
+  </script>
+</body>
+</html>
